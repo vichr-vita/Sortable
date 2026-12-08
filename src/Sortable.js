@@ -1706,7 +1706,26 @@ Sortable.prototype = /** @lends Sortable.prototype */ {
 			el.removeAttribute('draggable');
 		});
 
-		this._onDrop();
+		// The press and drag state (rootEl, dragEl, ...) is shared by every instance, so only the
+		// instance that holds the press resets it. Every instance removes its own handlers and timers.
+		clearInterval(this._loopId);
+		clearTimeout(this._dragStartTimer);
+		_cancelNextTick(this.cloneId);
+		_cancelNextTick(this._dragStartId);
+		if (this.nativeDraggable) {
+			off(document, 'drop', this);
+			off(el, 'dragstart', this._onDragStart);
+		}
+		off(document, 'mousemove', this._onTouchMove);
+		off(document, 'touchmove', this._onTouchMove);
+		off(document, 'pointermove', this._onTouchMove);
+		this._offUpEvents();
+
+		if (rootEl === el) {
+			// _onDrop without an event leaves the dragend handler on the dragged element
+			this.nativeDraggable && dragEl && off(dragEl, 'dragend', this);
+			this._onDrop();
+		}
 
 		this._disableDelayedDragEvents();
 

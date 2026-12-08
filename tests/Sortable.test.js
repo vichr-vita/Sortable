@@ -384,3 +384,45 @@ test('Do not insert into empty list if outside emptyInsertThreshold', async brow
 		})
 		.expect(dragStartPosition.innerText).eql(dragEl.innerText);
 });
+
+
+fixture `Destroy during a press`
+	.page `./dual-list.html`;
+
+test('Sort list after another list is destroyed during the press', async browser => {
+	const dragStartPosition = list1.child(0);
+	const dragEl = await dragStartPosition();
+	const dragEndPosition = list1.child(2);
+	const targetStartPosition = list1.child(2);
+	const target = await targetStartPosition();
+	const targetEndPosition = list1.child(1);
+
+	await browser.eval(() => {
+		Sortable.get(document.getElementById('list1')).option('onChoose', () => {
+			Sortable.get(document.getElementById('list2')).destroy();
+		});
+	});
+
+	await browser
+		.dragToElement(dragEl, target)
+		.expect(dragEndPosition.innerText).eql(dragEl.innerText)
+		.expect(targetEndPosition.innerText).eql(target.innerText);
+});
+
+test.page `./nested.html`('Unbind the pressed list when a list around it is destroyed first', async browser => {
+	const dragStartPosition = list1n1.child(0);
+	const dragEl = await dragStartPosition();
+	const target = await list1n1.child(2)();
+
+	await browser.eval(() => {
+		const inner = document.querySelector('.n1');
+		Sortable.get(inner).option('onChoose', () => {
+			Sortable.get(document.getElementById('list1')).destroy();
+			Sortable.get(inner).destroy();
+		});
+	});
+
+	await browser
+		.dragToElement(dragEl, target)
+		.expect(dragStartPosition.innerText).eql(dragEl.innerText);
+});
