@@ -1689,7 +1689,8 @@ Sortable.prototype = /** @lends Sortable.prototype */ {
 	 */
 	destroy: function () {
 		pluginEvent('destroy', this);
-		let el = this.el;
+		let el = this.el,
+			pressHolder = rootEl && rootEl[expando];
 
 		el[expando] = null;
 
@@ -1706,25 +1707,12 @@ Sortable.prototype = /** @lends Sortable.prototype */ {
 			el.removeAttribute('draggable');
 		});
 
-		// The press and drag state (rootEl, dragEl, ...) is shared by every instance, so only the
-		// instance that holds the press resets it. Every instance removes its own handlers and timers.
-		clearInterval(this._loopId);
-		clearTimeout(this._dragStartTimer);
-		_cancelNextTick(this.cloneId);
-		_cancelNextTick(this._dragStartId);
-		if (this.nativeDraggable) {
-			off(document, 'drop', this);
-			off(el, 'dragstart', this._onDragStart);
-		}
-		off(document, 'mousemove', this._onTouchMove);
-		off(document, 'touchmove', this._onTouchMove);
-		off(document, 'pointermove', this._onTouchMove);
-		this._offUpEvents();
-
-		if (rootEl === el) {
+		// The press and drag state (rootEl, dragEl, ...) is shared by every list. End the drag only when
+		// it started in this list or the dragged item is in it, through the list that started it.
+		if (pressHolder && (pressHolder === this || dragEl.parentNode === el)) {
 			// _onDrop without an event leaves the dragend handler on the dragged element
-			this.nativeDraggable && dragEl && off(dragEl, 'dragend', this);
-			this._onDrop();
+			pressHolder.nativeDraggable && off(dragEl, 'dragend', pressHolder);
+			pressHolder._onDrop();
 		}
 
 		this._disableDelayedDragEvents();
