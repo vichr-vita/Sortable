@@ -1689,7 +1689,8 @@ Sortable.prototype = /** @lends Sortable.prototype */ {
 	 */
 	destroy: function () {
 		pluginEvent('destroy', this);
-		let el = this.el;
+		let el = this.el,
+			pressHolder = rootEl && rootEl[expando];
 
 		el[expando] = null;
 
@@ -1706,7 +1707,13 @@ Sortable.prototype = /** @lends Sortable.prototype */ {
 			el.removeAttribute('draggable');
 		});
 
-		this._onDrop();
+		// The press and drag state (rootEl, dragEl, ...) is shared by every list. End the drag only when
+		// it started in this list or the dragged item is in it, through the list that started it.
+		if (pressHolder && (pressHolder === this || dragEl.parentNode === el)) {
+			// _onDrop without an event leaves the dragend handler on the dragged element
+			pressHolder.nativeDraggable && off(dragEl, 'dragend', pressHolder);
+			pressHolder._onDrop();
+		}
 
 		this._disableDelayedDragEvents();
 

@@ -384,3 +384,58 @@ test('Do not insert into empty list if outside emptyInsertThreshold', async brow
 		})
 		.expect(dragStartPosition.innerText).eql(dragEl.innerText);
 });
+
+
+fixture `Destroy while dragging`
+	.page `./dual-list.html`;
+
+test('Sort list after another list is destroyed during the press', async browser => {
+	const dragStartPosition = list1.child(0);
+	const dragEl = await dragStartPosition();
+	const dragEndPosition = list1.child(2);
+	const targetStartPosition = list1.child(2);
+	const target = await targetStartPosition();
+	const targetEndPosition = list1.child(1);
+
+	await browser.eval(() => {
+		Sortable.get(document.getElementById('list1')).option('onChoose', () => {
+			Sortable.get(document.getElementById('list2')).destroy();
+		});
+	});
+
+	await browser
+		.dragToElement(dragEl, target)
+		.expect(dragEndPosition.innerText).eql(dragEl.innerText)
+		.expect(targetEndPosition.innerText).eql(target.innerText);
+});
+
+test('End the drag when the dragged list is destroyed after the drag starts', async browser => {
+	const dragStartPosition = list1.child(0);
+	const dragEl = await dragStartPosition();
+	const target = await list1.child(2)();
+
+	await browser.eval(() => {
+		Sortable.get(document.getElementById('list1')).option('onStart', function () {
+			this.destroy();
+		});
+	});
+
+	await browser
+		.dragToElement(dragEl, target)
+		.expect(dragStartPosition.innerText).eql(dragEl.innerText);
+});
+
+test('End the drag when the list holding the dragged item is destroyed', async browser => {
+	const dragEl = await list1.child(0)();
+	const target = await list2.child(0)();
+
+	await browser.eval(() => {
+		const list2 = Sortable.get(document.getElementById('list2'));
+		list2.option('group', 'shared');
+		list2.option('onChange', () => setTimeout(() => list2.el && list2.destroy()));
+	});
+
+	await browser
+		.dragToElement(dragEl, target, { offsetY: 0, destinationOffsetY: 0, speed: 0.1 })
+		.expect(list2.child(0).innerText).eql(dragEl.innerText);
+});
